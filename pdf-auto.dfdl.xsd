@@ -1,0 +1,470 @@
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"
+ xmlns:dfdl="http://www.ogf.org/dfdl/dfdl-1.0/"
+ xmlns:fn="http://www.w3.org/2005/xpath-functions" xmlns:p="urn:pdf20" targetNamespace="urn:pdf20" elementFormDefault="unqualified">
+  <xs:annotation><xs:documentation>
+    Choose this entry point alone. The selected child identifies the layout.
+    Keep the child element to select the same layout during unparse.
+    The probes are independent tests, not detection candidates.
+  </xs:documentation></xs:annotation>
+  <xs:include schemaLocation="/org/apache/daffodil/xsd/DFDLGeneralFormat.dfdl.xsd"/>
+  <xs:annotation><xs:appinfo source="http://www.ogf.org/dfdl/">
+    <dfdl:format textNumberPattern="0" ref="p:GeneralFormat" encoding="ISO-8859-1" lengthKind="delimited" outputNewLine="%LF;"/>
+  </xs:appinfo></xs:annotation>
+  <xs:complexType name="CompactDictionary">
+    <xs:sequence dfdl:initiator="&lt;&lt;" dfdl:terminator=">>">
+      <xs:element name="property" minOccurs="1" maxOccurs="unbounded" dfdl:occursCountKind="parsed">
+        <xs:complexType><xs:sequence>
+          <xs:element name="key" type="xs:string" dfdl:lengthKind="pattern" dfdl:lengthPattern="[A-Za-z0-9_.#-]+" dfdl:initiator="/"/>
+          <xs:choice>
+            <xs:element name="reference"><xs:complexType><xs:sequence><xs:element name="target" type="xs:string" dfdl:lengthKind="pattern" dfdl:lengthPattern="[0-9]+" dfdl:initiator="%SP;" dfdl:terminator="%SP;"/><xs:element name="generation" type="xs:string" dfdl:lengthKind="pattern" dfdl:lengthPattern="[0-9]+" dfdl:terminator="%SP;R"/></xs:sequence></xs:complexType></xs:element>
+            <xs:element name="name" type="xs:string" dfdl:lengthKind="pattern" dfdl:lengthPattern="[A-Za-z0-9_.#-]+" dfdl:initiator="/"/>
+            <xs:element name="number" type="xs:string" dfdl:lengthKind="pattern" dfdl:lengthPattern="[-+0-9.]+[ ]*" dfdl:initiator="%SP;"/>
+            <xs:element name="array" type="xs:string" dfdl:lengthKind="pattern" dfdl:lengthPattern="[^\]]*" dfdl:initiator="[" dfdl:terminator="]"/>
+            <xs:element name="emptyDictionary" type="xs:string" dfdl:lengthKind="pattern" dfdl:lengthPattern="&lt;&lt;>>"/>
+          </xs:choice>
+        </xs:sequence></xs:complexType>
+      </xs:element>
+    </xs:sequence>
+  </xs:complexType>
+  <xs:complexType name="Indirect">
+    <xs:sequence>
+      <xs:element name="number" type="xs:unsignedInt" dfdl:terminator="%SP;"/>
+      <xs:element name="generation" type="xs:nonNegativeInteger" dfdl:terminator="%SP;obj%LF;"/>
+      <xs:choice>
+        <xs:sequence dfdl:initiator="&lt;&lt;/Length%SP;">
+          <xs:element name="length" dfdl:outputValueCalc="{ if (fn:exists(../text)) then fn:string-length(../text) else dfdl:valueLength(../binary, 'bytes') }" type="xs:nonNegativeInteger" dfdl:terminator="%SP;">
+          <xs:annotation><xs:appinfo source="http://www.ogf.org/dfdl/">
+            <dfdl:discriminator test="{ fn:true() }"/>
+          </xs:appinfo></xs:annotation>
+          </xs:element>
+          <xs:element name="streamDictionaryTail" type="xs:string" dfdl:terminator="%LF;stream%LF;"/>
+          <xs:choice>
+            <xs:element name="text" type="xs:string" dfdl:lengthKind="explicit" dfdl:lengthUnits="bytes" dfdl:length="{ ../length }" dfdl:terminator="%LF;endstream%LF;endobj%LF;">
+              <xs:annotation><xs:appinfo source="http://www.ogf.org/dfdl/">
+                <dfdl:assert testKind="pattern" testPattern="[ -~\n\t]+?\nendstream\nendobj\n"/>
+              </xs:appinfo></xs:annotation>
+            </xs:element>
+            <xs:element name="binary" type="xs:hexBinary" dfdl:lengthKind="explicit" dfdl:length="{ ../length }" dfdl:lengthUnits="bytes" dfdl:terminator="%LF;endstream%LF;endobj%LF;"/>
+          </xs:choice>
+        </xs:sequence>
+        <xs:element name="dictionary" type="p:CompactDictionary" dfdl:terminator="%LF;endobj%LF;"/>
+        <xs:element name="rawObject" type="xs:string" dfdl:terminator="%LF;endobj%LF;"/>
+      </xs:choice>
+    </xs:sequence>
+  </xs:complexType>
+  <xs:complexType name="Table">
+    <xs:sequence>
+      <xs:element name="first" type="xs:nonNegativeInteger" dfdl:terminator="%SP;"/>
+      <xs:element name="count" type="xs:unsignedInt" dfdl:terminator="%LF;"/>
+      <xs:element name="entry" minOccurs="1" maxOccurs="unbounded" dfdl:occursCountKind="expression" dfdl:occursCount="{ ../count }">
+        <xs:complexType><xs:sequence>
+          <xs:element name="objectNumber" type="xs:unsignedInt" dfdl:inputValueCalc="{ ../../first + dfdl:occursIndex() - 1 }"/>
+          <xs:element name="offsetOrNextFree" dfdl:outputValueCalc="{ if (dfdl:occursIndex() eq 1) then 0 else if (dfdl:occursIndex() eq 2) then 15 else ../../entry[dfdl:occursIndex() - 1]/offsetOrNextFree + dfdl:contentLength(../../../object[dfdl:occursIndex() - 2], 'bytes') }" type="xs:nonNegativeInteger" dfdl:textNumberPattern="0000000000" dfdl:lengthKind="explicit" dfdl:length="10" dfdl:terminator="%SP;"/>
+          <xs:element name="generation" type="xs:string" dfdl:lengthKind="explicit" dfdl:length="5" dfdl:terminator="%SP;"/>
+          <xs:element name="status" type="xs:string" dfdl:lengthKind="explicit" dfdl:length="1" dfdl:terminator="%SP;%LF;"/>
+        </xs:sequence></xs:complexType>
+      </xs:element>
+    </xs:sequence>
+  </xs:complexType>
+  <xs:complexType name="Text">
+    <xs:sequence>
+      <xs:element name="line" dfdl:encoding="UTF-8" minOccurs="0" maxOccurs="unbounded" dfdl:occursCountKind="parsed">
+        <xs:annotation><xs:appinfo source="http://www.ogf.org/dfdl/"><dfdl:assert testKind="pattern" testPattern="(?s)."/></xs:appinfo></xs:annotation>
+        <xs:complexType><xs:choice>
+          <xs:element name="crlf" type="xs:string" dfdl:encoding="UTF-8" dfdl:lengthKind="pattern" dfdl:lengthPattern="[^\r\n]*" dfdl:terminator="%CR;%LF;"/>
+          <xs:element name="lf" type="xs:string" dfdl:encoding="UTF-8" dfdl:lengthKind="pattern" dfdl:lengthPattern="[^\r\n]*" dfdl:terminator="%LF;"/>
+          <xs:element name="cr" type="xs:string" dfdl:encoding="UTF-8" dfdl:lengthKind="pattern" dfdl:lengthPattern="[^\r\n]*" dfdl:terminator="%CR;"/>
+          <xs:element name="last" type="xs:string" dfdl:encoding="UTF-8" dfdl:lengthKind="pattern" dfdl:lengthPattern="[^\r\n]+"/>
+        </xs:choice></xs:complexType>
+      </xs:element>
+    </xs:sequence>
+  </xs:complexType>
+  <xs:complexType name="Properties">
+    <xs:sequence>
+      <xs:element name="line" dfdl:encoding="UTF-8" minOccurs="0" maxOccurs="unbounded" dfdl:occursCountKind="parsed">
+        <xs:annotation><xs:appinfo source="http://www.ogf.org/dfdl/"><dfdl:assert testKind="pattern" testPattern="(?s)."/></xs:appinfo></xs:annotation>
+        <xs:complexType><xs:choice>
+          <xs:element name="property" dfdl:encoding="UTF-8">
+            <xs:annotation><xs:appinfo source="http://www.ogf.org/dfdl/"><dfdl:assert testKind="pattern" testPattern="  /[A-Za-z0-9_.#-]+ [^\r\n]+\r?\n"/></xs:appinfo></xs:annotation>
+            <xs:complexType><xs:sequence>
+              <xs:element name="key" type="xs:string" dfdl:encoding="UTF-8" dfdl:lengthKind="pattern" dfdl:lengthPattern="[A-Za-z0-9_.#-]+" dfdl:initiator="%SP;%SP;/" dfdl:terminator="%SP;"/><xs:choice>          <xs:element name="reference" dfdl:encoding="UTF-8">
+            <xs:annotation><xs:appinfo source="http://www.ogf.org/dfdl/"><dfdl:assert testKind="pattern" testPattern="[0-9]+ [0-9]+ R\r?\n"/></xs:appinfo></xs:annotation>
+            <xs:complexType><xs:sequence>
+              <xs:element name="target" type="xs:string" dfdl:encoding="UTF-8" dfdl:lengthKind="pattern" dfdl:lengthPattern="[0-9]+" dfdl:terminator="%SP;"/><xs:element name="generation" type="xs:string" dfdl:encoding="UTF-8" dfdl:lengthKind="pattern" dfdl:lengthPattern="[0-9]+" dfdl:terminator="%SP;R"/>
+              
+            </xs:sequence></xs:complexType>
+          </xs:element>
+<xs:element name="name" type="xs:string" dfdl:encoding="UTF-8" dfdl:lengthKind="pattern" dfdl:lengthPattern="[A-Za-z0-9_.#-]+(?=\r?\n)" dfdl:initiator="/"/><xs:element name="number" type="xs:string" dfdl:encoding="UTF-8" dfdl:lengthKind="pattern" dfdl:lengthPattern="[-+]?[0-9.]+(?=\r?\n)"/><xs:element name="array" type="xs:string" dfdl:encoding="UTF-8" dfdl:lengthKind="pattern" dfdl:lengthPattern="[^\r\n]*?(?=\]\r?\n)" dfdl:initiator="[" dfdl:terminator="]"/><xs:element name="literal" type="xs:string" dfdl:encoding="UTF-8" dfdl:lengthKind="pattern" dfdl:lengthPattern="[^\r\n]*?(?=\)\r?\n)" dfdl:initiator="(" dfdl:terminator=")"/><xs:element name="rawValue" type="xs:string" dfdl:encoding="UTF-8" dfdl:lengthKind="pattern" dfdl:lengthPattern="[^\r\n]+"/></xs:choice>
+              <xs:choice>
+                <xs:element name="CRLF" type="xs:string" dfdl:encoding="UTF-8" dfdl:lengthKind="explicit" dfdl:length="0" dfdl:initiator="%CR;%LF;"/>
+                <xs:element name="LF" type="xs:string" dfdl:encoding="UTF-8" dfdl:lengthKind="explicit" dfdl:length="0" dfdl:initiator="%LF;"/>
+              </xs:choice>
+            </xs:sequence></xs:complexType>
+          </xs:element>
+          <xs:element name="crlf" type="xs:string" dfdl:encoding="UTF-8" dfdl:lengthKind="pattern" dfdl:lengthPattern="[^\r\n]*" dfdl:terminator="%CR;%LF;"/>
+          <xs:element name="lf" type="xs:string" dfdl:encoding="UTF-8" dfdl:lengthKind="pattern" dfdl:lengthPattern="[^\r\n]*" dfdl:terminator="%LF;"/>
+          <xs:element name="cr" type="xs:string" dfdl:encoding="UTF-8" dfdl:lengthKind="pattern" dfdl:lengthPattern="[^\r\n]*" dfdl:terminator="%CR;"/>
+          <xs:element name="last" type="xs:string" dfdl:encoding="UTF-8" dfdl:lengthKind="pattern" dfdl:lengthPattern="[^\r\n]+"/>
+        </xs:choice></xs:complexType>
+      </xs:element>
+    </xs:sequence>
+  </xs:complexType>
+  <xs:complexType name="Commands">
+    <xs:sequence>
+      <xs:element name="line" dfdl:encoding="UTF-8" minOccurs="0" maxOccurs="unbounded" dfdl:occursCountKind="parsed">
+        <xs:annotation><xs:appinfo source="http://www.ogf.org/dfdl/"><dfdl:assert testKind="pattern" testPattern="(?s)."/></xs:appinfo></xs:annotation>
+        <xs:complexType><xs:choice>
+          <xs:element name="showText" dfdl:encoding="UTF-8">
+            <xs:annotation><xs:appinfo source="http://www.ogf.org/dfdl/"><dfdl:assert testKind="pattern" testPattern="  \([^\r\n]*\) Tj\r?\n"/></xs:appinfo></xs:annotation>
+            <xs:complexType><xs:sequence>
+              <xs:element name="value" type="xs:string" dfdl:encoding="UTF-8" dfdl:lengthKind="pattern" dfdl:lengthPattern="[^\r\n]*?(?=\) Tj\r?\n)" dfdl:initiator="%SP;%SP;(" dfdl:terminator=")%SP;Tj"/>
+              <xs:choice>
+                <xs:element name="CRLF" type="xs:string" dfdl:encoding="UTF-8" dfdl:lengthKind="explicit" dfdl:length="0" dfdl:initiator="%CR;%LF;"/>
+                <xs:element name="LF" type="xs:string" dfdl:encoding="UTF-8" dfdl:lengthKind="explicit" dfdl:length="0" dfdl:initiator="%LF;"/>
+              </xs:choice>
+            </xs:sequence></xs:complexType>
+          </xs:element>
+          <xs:element name="setFont" dfdl:encoding="UTF-8">
+            <xs:annotation><xs:appinfo source="http://www.ogf.org/dfdl/"><dfdl:assert testKind="pattern" testPattern="  /[A-Za-z0-9_.-]+ [-+0-9.]+ Tf\r?\n"/></xs:appinfo></xs:annotation>
+            <xs:complexType><xs:sequence>
+              <xs:element name="resource" type="xs:string" dfdl:encoding="UTF-8" dfdl:lengthKind="pattern" dfdl:lengthPattern="[A-Za-z0-9_.-]+" dfdl:initiator="%SP;%SP;/" dfdl:terminator="%SP;"/><xs:element name="size" type="xs:string" dfdl:encoding="UTF-8" dfdl:lengthKind="pattern" dfdl:lengthPattern="[-+]?[0-9.]+" dfdl:terminator="%SP;Tf"/>
+              <xs:choice>
+                <xs:element name="CRLF" type="xs:string" dfdl:encoding="UTF-8" dfdl:lengthKind="explicit" dfdl:length="0" dfdl:initiator="%CR;%LF;"/>
+                <xs:element name="LF" type="xs:string" dfdl:encoding="UTF-8" dfdl:lengthKind="explicit" dfdl:length="0" dfdl:initiator="%LF;"/>
+              </xs:choice>
+            </xs:sequence></xs:complexType>
+          </xs:element>
+          <xs:element name="moveText" dfdl:encoding="UTF-8">
+            <xs:annotation><xs:appinfo source="http://www.ogf.org/dfdl/"><dfdl:assert testKind="pattern" testPattern="  [-+0-9.]+ [-+0-9.]+ Td\r?\n"/></xs:appinfo></xs:annotation>
+            <xs:complexType><xs:sequence>
+              <xs:element name="x" type="xs:string" dfdl:encoding="UTF-8" dfdl:lengthKind="pattern" dfdl:lengthPattern="[-+]?[0-9.]+" dfdl:initiator="%SP;%SP;" dfdl:terminator="%SP;"/><xs:element name="y" type="xs:string" dfdl:encoding="UTF-8" dfdl:lengthKind="pattern" dfdl:lengthPattern="[-+]?[0-9.]+" dfdl:terminator="%SP;Td"/>
+              <xs:choice>
+                <xs:element name="CRLF" type="xs:string" dfdl:encoding="UTF-8" dfdl:lengthKind="explicit" dfdl:length="0" dfdl:initiator="%CR;%LF;"/>
+                <xs:element name="LF" type="xs:string" dfdl:encoding="UTF-8" dfdl:lengthKind="explicit" dfdl:length="0" dfdl:initiator="%LF;"/>
+              </xs:choice>
+            </xs:sequence></xs:complexType>
+          </xs:element>
+          <xs:element name="crlf" type="xs:string" dfdl:encoding="UTF-8" dfdl:lengthKind="pattern" dfdl:lengthPattern="[^\r\n]*" dfdl:terminator="%CR;%LF;"/>
+          <xs:element name="lf" type="xs:string" dfdl:encoding="UTF-8" dfdl:lengthKind="pattern" dfdl:lengthPattern="[^\r\n]*" dfdl:terminator="%LF;"/>
+          <xs:element name="cr" type="xs:string" dfdl:encoding="UTF-8" dfdl:lengthKind="pattern" dfdl:lengthPattern="[^\r\n]*" dfdl:terminator="%CR;"/>
+          <xs:element name="last" type="xs:string" dfdl:encoding="UTF-8" dfdl:lengthKind="pattern" dfdl:lengthPattern="[^\r\n]+"/>
+        </xs:choice></xs:complexType>
+      </xs:element>
+    </xs:sequence>
+  </xs:complexType>
+  <xs:element name="pdf"><xs:complexType><xs:choice>
+  <xs:element name="encodedStreams">
+    <xs:complexType><xs:sequence>
+      <xs:element name="version" type="xs:string" dfdl:initiator="%%PDF-" dfdl:terminator="%LF;">
+        <xs:annotation><xs:appinfo source="http://www.ogf.org/dfdl/">
+          <dfdl:assert test="{ . eq '1.5' or . eq '1.6' or . eq '1.7' or . eq '2.0' }" message="Unsupported stream profile version"/>
+        </xs:appinfo></xs:annotation>
+      </xs:element>
+      <xs:element name="binaryComment" type="xs:hexBinary" dfdl:initiator="%%" dfdl:lengthKind="explicit" dfdl:length="4" dfdl:lengthUnits="bytes" dfdl:terminator="%LF;%LF;"/>
+      <xs:element name="catalog" dfdl:initiator="1%SP;0%SP;obj%LF;" dfdl:terminator="%LF;endobj%LF;%LF;">
+        <xs:complexType><xs:choice>
+          <xs:element name="dictionary" type="p:CompactDictionary"/>
+          <xs:element name="rawObject" type="xs:string"/>
+        </xs:choice></xs:complexType>
+      </xs:element>
+      <xs:element name="contents">
+        <xs:complexType><xs:sequence>
+          <xs:element name="objectNumber" type="xs:unsignedInt" dfdl:terminator="%SP;0%SP;obj%LF;&lt;&lt;/Length%SP;"/>
+          <xs:element name="length" type="xs:unsignedInt" dfdl:outputValueCalc="{ dfdl:valueLength(../flateBytes, 'bytes') }" dfdl:terminator="/Filter/FlateDecode>>%LF;stream%LF;"/>
+          <xs:element name="flateBytes" type="xs:hexBinary" dfdl:lengthKind="explicit" dfdl:lengthUnits="bytes" dfdl:length="{ ../length }"/>
+          <xs:element name="end" type="xs:string" dfdl:lengthKind="explicit" dfdl:length="0" dfdl:terminator="%LF;endstream%LF;endobj%LF;%LF;"/>
+        </xs:sequence></xs:complexType>
+      </xs:element>
+      <xs:element name="objectStream">
+        <xs:complexType><xs:sequence>
+          <xs:element name="objectNumber" type="xs:unsignedInt" dfdl:terminator="%SP;0%SP;obj%LF;&lt;&lt;/Type/ObjStm/First%SP;"/>
+          <xs:element name="firstMemberOffset" type="xs:unsignedInt" dfdl:terminator="/N%SP;"/>
+          <xs:element name="count" type="xs:unsignedInt" dfdl:terminator="/Length%SP;"/>
+          <xs:element name="length" type="xs:unsignedInt" dfdl:outputValueCalc="{ dfdl:valueLength(../flateBytes, 'bytes') }" dfdl:terminator="/Filter/FlateDecode>>%LF;stream%LF;"/>
+          <xs:element name="flateBytes" type="xs:hexBinary" dfdl:lengthKind="explicit" dfdl:lengthUnits="bytes" dfdl:length="{ ../length }"/>
+          <xs:element name="end" type="xs:string" dfdl:lengthKind="explicit" dfdl:length="0" dfdl:terminator="%LF;endstream%LF;endobj%LF;%LF;"/>
+        </xs:sequence></xs:complexType>
+      </xs:element>
+      <xs:element name="xref">
+        <xs:complexType><xs:sequence>
+          <xs:element name="objectNumber" type="xs:unsignedInt" dfdl:terminator="%SP;0%SP;obj%LF;&lt;&lt;/Type/XRef/Root%SP;1%SP;0%SP;R/Size%SP;"/>
+          <xs:element name="size" type="xs:unsignedInt" dfdl:terminator="/W[1%SP;4%SP;1]/Index[0%SP;"/>
+          <xs:element name="count" type="xs:unsignedInt" dfdl:terminator="]/Length%SP;"/>
+          <xs:element name="length" type="xs:unsignedInt" dfdl:outputValueCalc="{ dfdl:valueLength(../flateBytes, 'bytes') }" dfdl:terminator="/Filter/FlateDecode>>%LF;stream%LF;"/>
+          <xs:element name="flateBytes" type="xs:hexBinary" dfdl:lengthKind="explicit" dfdl:lengthUnits="bytes" dfdl:length="{ ../length }"/>
+          <xs:element name="end" type="xs:string" dfdl:lengthKind="explicit" dfdl:length="0" dfdl:terminator="%LF;endstream%LF;endobj%LF;%LF;"/>
+        </xs:sequence></xs:complexType>
+      </xs:element>
+      <xs:element name="startxref" type="xs:unsignedInt" dfdl:outputValueCalc="{ 33 + dfdl:contentLength(../catalog, 'bytes') + dfdl:contentLength(../contents, 'bytes') + dfdl:contentLength(../objectStream, 'bytes') }" dfdl:initiator="startxref%LF;" dfdl:terminator="%LF;%%%%EOF%LF;"/>
+    </xs:sequence></xs:complexType>
+  </xs:element>
+  <xs:element name="twoStreams">
+    <xs:complexType><xs:sequence>
+      <xs:element name="version" type="xs:string" dfdl:initiator="%%PDF-" dfdl:terminator="%LF;">
+        <xs:annotation><xs:appinfo source="http://www.ogf.org/dfdl/">
+          <dfdl:assert test="{ . eq '1.5' or . eq '1.6' or . eq '1.7' or . eq '2.0' }" message="Unsupported stream profile version"/>
+        </xs:appinfo></xs:annotation>
+      </xs:element>
+      <xs:element name="binaryComment" type="xs:hexBinary" dfdl:initiator="%%" dfdl:lengthKind="explicit" dfdl:length="4" dfdl:lengthUnits="bytes" dfdl:terminator="%LF;%LF;"/>
+      <xs:element name="catalog" dfdl:initiator="1%SP;0%SP;obj%LF;" dfdl:terminator="%LF;endobj%LF;%LF;">
+        <xs:complexType><xs:choice>
+          <xs:element name="dictionary" type="p:CompactDictionary"/>
+          <xs:element name="rawObject" type="xs:string"/>
+        </xs:choice></xs:complexType>
+      </xs:element>
+      <xs:element name="contents">
+        <xs:complexType><xs:sequence>
+          <xs:element name="objectNumber" type="xs:unsignedInt" dfdl:terminator="%SP;0%SP;obj%LF;&lt;&lt;/Length%SP;"/>
+          <xs:element name="length" type="xs:unsignedInt" dfdl:outputValueCalc="{ fn:string-length(../payload/pageCommands) }" dfdl:terminator=">>%LF;stream%LF;"/>
+          <xs:element name="payload">
+            <xs:complexType><xs:sequence>
+              <xs:element name="pageCommands" type="xs:string" dfdl:lengthKind="explicit" dfdl:length="{ ../../length }" dfdl:lengthUnits="bytes"/>
+            </xs:sequence></xs:complexType>
+          </xs:element>
+          <xs:element name="end" type="xs:string" dfdl:lengthKind="explicit" dfdl:length="0" dfdl:terminator="%LF;endstream%LF;endobj%LF;%LF;"/>
+        </xs:sequence></xs:complexType>
+      </xs:element>
+      <xs:element name="objectStream">
+        <xs:complexType><xs:sequence dfdl:terminator="%LF;endstream%LF;endobj%LF;%LF;">
+          <xs:element name="objectNumber" type="xs:unsignedInt" dfdl:terminator="%SP;0%SP;obj%LF;&lt;&lt;/Type/ObjStm/First%SP;"/>
+          <xs:element name="firstMemberOffset" dfdl:outputValueCalc="{ dfdl:contentLength(../payload/header, 'bytes') }" type="xs:unsignedInt" dfdl:terminator="/N%SP;"/>
+          <xs:element name="count" type="xs:unsignedInt" dfdl:terminator="/Length%SP;"/>
+          <xs:element name="length" type="xs:unsignedInt" dfdl:outputValueCalc="{ dfdl:contentLength(../payload, 'bytes') }" dfdl:terminator=">>%LF;stream%LF;"/>
+          <xs:element name="payload">
+            <xs:complexType><xs:sequence>
+              <xs:element name="header"><xs:complexType><xs:sequence>
+              <xs:element name="index" minOccurs="1" maxOccurs="unbounded" dfdl:occursCountKind="expression" dfdl:occursCount="{ ../../../count }">
+                <xs:complexType><xs:sequence>
+                  <xs:element name="number" type="xs:unsignedInt" dfdl:terminator="%SP;"/>
+                  <xs:element name="offset" dfdl:outputValueCalc="{ if (dfdl:occursIndex() eq 1) then 0 else ../../index[dfdl:occursIndex() - 1]/offset + fn:string-length(../../../memberSyntax[dfdl:occursIndex() - 1]) }" type="xs:unsignedInt" dfdl:terminator="%SP;"/>
+                </xs:sequence></xs:complexType>
+              </xs:element>
+              </xs:sequence></xs:complexType></xs:element>
+              <xs:element name="memberSyntax" type="xs:string" minOccurs="0" maxOccurs="unbounded" dfdl:occursCountKind="expression" dfdl:occursCount="{ ../../count - 1 }" dfdl:lengthKind="explicit" dfdl:lengthUnits="bytes" dfdl:length="{ ../header/index[dfdl:occursIndex() + 1]/offset - ../header/index[dfdl:occursIndex()]/offset }"/>
+              <xs:element name="lastMemberSyntax" type="xs:string"/>
+            </xs:sequence></xs:complexType>
+          </xs:element>
+
+        </xs:sequence></xs:complexType>
+      </xs:element>
+      <xs:element name="secondObjectStream">
+        <xs:complexType><xs:sequence dfdl:terminator="%LF;endstream%LF;endobj%LF;%LF;">
+          <xs:element name="objectNumber" type="xs:unsignedInt" dfdl:terminator="%SP;0%SP;obj%LF;&lt;&lt;/Type/ObjStm/First%SP;"/>
+          <xs:element name="firstMemberOffset" dfdl:outputValueCalc="{ dfdl:contentLength(../payload/header, 'bytes') }" type="xs:unsignedInt" dfdl:terminator="/N%SP;"/>
+          <xs:element name="count" type="xs:unsignedInt" dfdl:terminator="/Length%SP;"/>
+          <xs:element name="length" type="xs:unsignedInt" dfdl:outputValueCalc="{ dfdl:contentLength(../payload, 'bytes') }" dfdl:terminator=">>%LF;stream%LF;"/>
+          <xs:element name="payload">
+            <xs:complexType><xs:sequence>
+              <xs:element name="header"><xs:complexType><xs:sequence>
+              <xs:element name="index" minOccurs="1" maxOccurs="unbounded" dfdl:occursCountKind="expression" dfdl:occursCount="{ ../../../count }">
+                <xs:complexType><xs:sequence>
+                  <xs:element name="number" type="xs:unsignedInt" dfdl:terminator="%SP;"/>
+                  <xs:element name="offset" dfdl:outputValueCalc="{ if (dfdl:occursIndex() eq 1) then 0 else ../../index[dfdl:occursIndex() - 1]/offset + fn:string-length(../../../memberSyntax[dfdl:occursIndex() - 1]) }" type="xs:unsignedInt" dfdl:terminator="%SP;"/>
+                </xs:sequence></xs:complexType>
+              </xs:element>
+              </xs:sequence></xs:complexType></xs:element>
+              <xs:element name="memberSyntax" type="xs:string" minOccurs="0" maxOccurs="unbounded" dfdl:occursCountKind="expression" dfdl:occursCount="{ ../../count - 1 }" dfdl:lengthKind="explicit" dfdl:lengthUnits="bytes" dfdl:length="{ ../header/index[dfdl:occursIndex() + 1]/offset - ../header/index[dfdl:occursIndex()]/offset }"/>
+              <xs:element name="lastMemberSyntax" type="xs:string"/>
+            </xs:sequence></xs:complexType>
+          </xs:element>
+
+        </xs:sequence></xs:complexType>
+      </xs:element>
+      <xs:element name="xref">
+        <xs:complexType><xs:sequence>
+          <xs:element name="objectNumber" type="xs:unsignedInt" dfdl:terminator="%SP;0%SP;obj%LF;&lt;&lt;/Type/XRef/Root%SP;1%SP;0%SP;R/Size%SP;"/>
+          <xs:element name="size" type="xs:unsignedInt" dfdl:terminator="/W["/>
+          <xs:element name="entryTypeBytes" type="xs:unsignedInt" dfdl:terminator="%SP;"/>
+          <xs:element name="locationBytes" type="xs:unsignedInt" dfdl:terminator="%SP;"/>
+          <xs:element name="generationOrIndexBytes" type="xs:unsignedInt" dfdl:terminator="]/Index[0%SP;"/>
+          <xs:element name="count" type="xs:unsignedInt" dfdl:terminator="]/Length%SP;"/>
+          <xs:element name="length" type="xs:unsignedInt" dfdl:outputValueCalc="{ dfdl:contentLength(../payload, 'bytes') }" dfdl:terminator=">>%LF;stream%LF;"/>
+          <xs:element name="payload">
+            <xs:complexType><xs:sequence>
+              <xs:element name="entry" minOccurs="1" maxOccurs="unbounded" dfdl:occursCountKind="expression" dfdl:occursCount="{ ../../count }">
+                <xs:complexType><xs:sequence>
+                  <xs:element name="objectNumber" type="xs:unsignedInt" dfdl:inputValueCalc="{ dfdl:occursIndex() - 1 }"/>
+                  <xs:element name="entryType" dfdl:representation="binary" dfdl:byteOrder="bigEndian" dfdl:lengthKind="explicit" dfdl:lengthUnits="bytes" dfdl:length="{ ../../../entryTypeBytes }" type="xs:unsignedLong"/>
+                  <xs:element name="offsetOrStreamId" dfdl:representation="binary" dfdl:byteOrder="bigEndian" dfdl:lengthKind="explicit" dfdl:lengthUnits="bytes" dfdl:length="{ ../../../locationBytes }" type="xs:unsignedLong" dfdl:outputValueCalc="{ if (dfdl:occursIndex() eq 2) then (16) else if (dfdl:occursIndex() eq (../../../../contents/objectNumber + 1)) then (33 + dfdl:contentLength(../../../../catalog, 'bytes')) else if (dfdl:occursIndex() eq (../../../../objectStream/objectNumber + 1)) then (33 + dfdl:contentLength(../../../../catalog, 'bytes') + dfdl:contentLength(../../../../contents, 'bytes')) else if (dfdl:occursIndex() eq (../../../../secondObjectStream/objectNumber + 1)) then (33 + dfdl:contentLength(../../../../catalog, 'bytes') + dfdl:contentLength(../../../../contents, 'bytes') + dfdl:contentLength(../../../../objectStream, 'bytes')) else if (dfdl:occursIndex() eq (../../../../xref/objectNumber + 1)) then (33 + dfdl:contentLength(../../../../catalog, 'bytes') + dfdl:contentLength(../../../../contents, 'bytes') + dfdl:contentLength(../../../../objectStream, 'bytes') + dfdl:contentLength(../../../../secondObjectStream, 'bytes')) else if (dfdl:occursIndex() eq 1) then 0 else if (dfdl:occursIndex() gt ../../../../secondObjectStream/payload/header/index[1]/number) then ../../../../secondObjectStream/objectNumber else ../../../../objectStream/objectNumber }"/>
+                  <xs:element name="generationOrIndex" dfdl:representation="binary" dfdl:byteOrder="bigEndian" dfdl:lengthKind="explicit" dfdl:lengthUnits="bytes" dfdl:length="{ ../../../generationOrIndexBytes }" type="xs:unsignedLong"/>
+                </xs:sequence></xs:complexType>
+              </xs:element>
+            </xs:sequence></xs:complexType>
+          </xs:element>
+          <xs:element name="end" type="xs:string" dfdl:lengthKind="explicit" dfdl:length="0" dfdl:terminator="%LF;endstream%LF;endobj%LF;%LF;"/>
+        </xs:sequence></xs:complexType>
+      </xs:element>
+      <xs:element name="startxref" type="xs:unsignedInt" dfdl:outputValueCalc="{ 33 + dfdl:contentLength(../catalog, 'bytes') + dfdl:contentLength(../contents, 'bytes') + dfdl:contentLength(../objectStream, 'bytes') + dfdl:contentLength(../secondObjectStream, 'bytes') }" dfdl:initiator="startxref%LF;" dfdl:terminator="%LF;%%%%EOF%LF;"/>
+    </xs:sequence></xs:complexType>
+  </xs:element>
+  <xs:element name="plainStreams">
+    <xs:complexType><xs:sequence>
+      <xs:element name="version" type="xs:string" dfdl:initiator="%%PDF-" dfdl:terminator="%LF;">
+        <xs:annotation><xs:appinfo source="http://www.ogf.org/dfdl/">
+          <dfdl:assert test="{ . eq '1.5' or . eq '1.6' or . eq '1.7' or . eq '2.0' }" message="Unsupported stream profile version"/>
+        </xs:appinfo></xs:annotation>
+      </xs:element>
+      <xs:element name="binaryComment" type="xs:hexBinary" dfdl:initiator="%%" dfdl:lengthKind="explicit" dfdl:length="4" dfdl:lengthUnits="bytes" dfdl:terminator="%LF;%LF;"/>
+      <xs:element name="catalog" dfdl:initiator="1%SP;0%SP;obj%LF;" dfdl:terminator="%LF;endobj%LF;%LF;">
+        <xs:complexType><xs:choice>
+          <xs:element name="dictionary" type="p:CompactDictionary"/>
+          <xs:element name="rawObject" type="xs:string"/>
+        </xs:choice></xs:complexType>
+      </xs:element>
+      <xs:element name="contents">
+        <xs:complexType><xs:sequence>
+          <xs:element name="objectNumber" type="xs:unsignedInt" dfdl:terminator="%SP;0%SP;obj%LF;&lt;&lt;/Length%SP;"/>
+          <xs:element name="length" type="xs:unsignedInt" dfdl:outputValueCalc="{ fn:string-length(../payload/pageCommands) }" dfdl:terminator=">>%LF;stream%LF;"/>
+          <xs:element name="payload">
+            <xs:complexType><xs:sequence>
+              <xs:element name="pageCommands" type="xs:string" dfdl:lengthKind="explicit" dfdl:length="{ ../../length }" dfdl:lengthUnits="bytes"/>
+            </xs:sequence></xs:complexType>
+          </xs:element>
+          <xs:element name="end" type="xs:string" dfdl:lengthKind="explicit" dfdl:length="0" dfdl:terminator="%LF;endstream%LF;endobj%LF;%LF;"/>
+        </xs:sequence></xs:complexType>
+      </xs:element>
+      <xs:element name="objectStream">
+        <xs:complexType><xs:sequence dfdl:terminator="%LF;endstream%LF;endobj%LF;%LF;">
+          <xs:element name="objectNumber" type="xs:unsignedInt" dfdl:terminator="%SP;0%SP;obj%LF;&lt;&lt;/Type/ObjStm/First%SP;"/>
+          <xs:element name="firstMemberOffset" dfdl:outputValueCalc="{ dfdl:contentLength(../payload/header, 'bytes') }" type="xs:unsignedInt" dfdl:terminator="/N%SP;"/>
+          <xs:element name="count" type="xs:unsignedInt" dfdl:terminator="/Length%SP;"/>
+          <xs:element name="length" type="xs:unsignedInt" dfdl:outputValueCalc="{ dfdl:contentLength(../payload, 'bytes') }" dfdl:terminator=">>%LF;stream%LF;"/>
+          <xs:element name="payload">
+            <xs:complexType><xs:sequence>
+              <xs:element name="header"><xs:complexType><xs:sequence>
+              <xs:element name="index" minOccurs="1" maxOccurs="unbounded" dfdl:occursCountKind="expression" dfdl:occursCount="{ ../../../count }">
+                <xs:complexType><xs:sequence>
+                  <xs:element name="number" type="xs:unsignedInt" dfdl:terminator="%SP;"/>
+                  <xs:element name="offset" dfdl:outputValueCalc="{ if (dfdl:occursIndex() eq 1) then 0 else ../../index[dfdl:occursIndex() - 1]/offset + fn:string-length(../../../memberSyntax[dfdl:occursIndex() - 1]) }" type="xs:unsignedInt" dfdl:terminator="%SP;"/>
+                </xs:sequence></xs:complexType>
+              </xs:element>
+              </xs:sequence></xs:complexType></xs:element>
+              <xs:element name="memberSyntax" type="xs:string" minOccurs="0" maxOccurs="unbounded" dfdl:occursCountKind="expression" dfdl:occursCount="{ ../../count - 1 }" dfdl:lengthKind="explicit" dfdl:lengthUnits="bytes" dfdl:length="{ ../header/index[dfdl:occursIndex() + 1]/offset - ../header/index[dfdl:occursIndex()]/offset }"/>
+              <xs:element name="lastMemberSyntax" type="xs:string"/>
+            </xs:sequence></xs:complexType>
+          </xs:element>
+
+        </xs:sequence></xs:complexType>
+      </xs:element>
+      <xs:element name="xref">
+        <xs:complexType><xs:sequence>
+          <xs:element name="objectNumber" type="xs:unsignedInt" dfdl:terminator="%SP;0%SP;obj%LF;&lt;&lt;/Type/XRef/Root%SP;1%SP;0%SP;R/Size%SP;"/>
+          <xs:element name="size" type="xs:unsignedInt" dfdl:terminator="/W["/>
+          <xs:element name="entryTypeBytes" type="xs:unsignedInt" dfdl:terminator="%SP;"/>
+          <xs:element name="locationBytes" type="xs:unsignedInt" dfdl:terminator="%SP;"/>
+          <xs:element name="generationOrIndexBytes" type="xs:unsignedInt" dfdl:terminator="]/Index[0%SP;"/>
+          <xs:element name="count" type="xs:unsignedInt" dfdl:terminator="]/Length%SP;"/>
+          <xs:element name="length" type="xs:unsignedInt" dfdl:outputValueCalc="{ dfdl:contentLength(../payload, 'bytes') }" dfdl:terminator=">>%LF;stream%LF;"/>
+          <xs:element name="payload">
+            <xs:complexType><xs:sequence>
+              <xs:element name="entry" minOccurs="1" maxOccurs="unbounded" dfdl:occursCountKind="expression" dfdl:occursCount="{ ../../count }">
+                <xs:complexType><xs:sequence>
+                  <xs:element name="objectNumber" type="xs:unsignedInt" dfdl:inputValueCalc="{ dfdl:occursIndex() - 1 }"/>
+                  <xs:element name="entryType" dfdl:representation="binary" dfdl:byteOrder="bigEndian" dfdl:lengthKind="explicit" dfdl:lengthUnits="bytes" dfdl:length="{ ../../../entryTypeBytes }" type="xs:unsignedLong"/>
+                  <xs:element name="offsetOrStreamId" dfdl:representation="binary" dfdl:byteOrder="bigEndian" dfdl:lengthKind="explicit" dfdl:lengthUnits="bytes" dfdl:length="{ ../../../locationBytes }" type="xs:unsignedLong" dfdl:outputValueCalc="{ if (dfdl:occursIndex() eq 2) then (16) else if (dfdl:occursIndex() eq (../../../../contents/objectNumber + 1)) then (33 + dfdl:contentLength(../../../../catalog, 'bytes')) else if (dfdl:occursIndex() eq (../../../../objectStream/objectNumber + 1)) then (33 + dfdl:contentLength(../../../../catalog, 'bytes') + dfdl:contentLength(../../../../contents, 'bytes')) else if (dfdl:occursIndex() eq (../../../../xref/objectNumber + 1)) then (33 + dfdl:contentLength(../../../../catalog, 'bytes') + dfdl:contentLength(../../../../contents, 'bytes') + dfdl:contentLength(../../../../objectStream, 'bytes')) else if (dfdl:occursIndex() eq 1) then 0 else ../../../../objectStream/objectNumber }"/>
+                  <xs:element name="generationOrIndex" dfdl:representation="binary" dfdl:byteOrder="bigEndian" dfdl:lengthKind="explicit" dfdl:lengthUnits="bytes" dfdl:length="{ ../../../generationOrIndexBytes }" type="xs:unsignedLong"/>
+                </xs:sequence></xs:complexType>
+              </xs:element>
+            </xs:sequence></xs:complexType>
+          </xs:element>
+          <xs:element name="end" type="xs:string" dfdl:lengthKind="explicit" dfdl:length="0" dfdl:terminator="%LF;endstream%LF;endobj%LF;%LF;"/>
+        </xs:sequence></xs:complexType>
+      </xs:element>
+      <xs:element name="startxref" type="xs:unsignedInt" dfdl:outputValueCalc="{ 33 + dfdl:contentLength(../catalog, 'bytes') + dfdl:contentLength(../contents, 'bytes') + dfdl:contentLength(../objectStream, 'bytes') }" dfdl:initiator="startxref%LF;" dfdl:terminator="%LF;%%%%EOF%LF;"/>
+    </xs:sequence></xs:complexType>
+  </xs:element>
+  <xs:element name="classic">
+    <xs:complexType><xs:sequence>
+      <xs:element name="version" type="xs:string" dfdl:initiator="%%PDF-" dfdl:terminator="%LF;">
+        <xs:annotation><xs:appinfo source="http://www.ogf.org/dfdl/">
+          <dfdl:assert test="{ . eq '1.0' or . eq '1.1' or . eq '1.2' or . eq '1.3' or . eq '1.4' or . eq '1.5' or . eq '1.6' or . eq '1.7' or . eq '2.0' }" message="Unsupported PDF header"/>
+        </xs:appinfo></xs:annotation>
+      </xs:element>
+      <xs:element name="binaryComment" type="xs:hexBinary" dfdl:initiator="%%" dfdl:lengthKind="explicit" dfdl:length="4" dfdl:lengthUnits="bytes" dfdl:terminator="%LF;"/>
+      <xs:element name="object" type="p:Indirect" minOccurs="1" maxOccurs="unbounded" dfdl:occursCountKind="parsed"/>
+      <xs:element name="xref" type="p:Table" dfdl:initiator="xref%LF;"/>
+      <xs:choice>
+        <xs:element name="trailer" type="p:CompactDictionary" dfdl:initiator="trailer%LF;" dfdl:terminator="%LF;"/>
+        <xs:element name="rawTrailer" type="xs:string" dfdl:initiator="trailer%LF;" dfdl:terminator="%LF;"/>
+      </xs:choice>
+      <xs:element name="startxref" dfdl:outputValueCalc="{ ../xref/entry[../xref/count]/offsetOrNextFree + dfdl:contentLength(../object[../xref/count - 1], 'bytes') }" type="xs:nonNegativeInteger" dfdl:initiator="startxref%LF;" dfdl:terminator="%LF;%%%%EOF%LF;"/>
+    </xs:sequence></xs:complexType>
+  </xs:element>
+  <xs:element name="readable">
+    <xs:complexType><xs:sequence>
+      <xs:element name="prefix" type="xs:hexBinary" dfdl:terminator="%%PDF-"/>
+      <xs:element name="version" type="xs:string" dfdl:lengthKind="pattern" dfdl:lengthPattern="1\.[0-7]|2\.0"/>
+      <xs:element name="binaryHeader" type="xs:hexBinary" dfdl:lengthKind="pattern" dfdl:lengthPattern="[\r\n]+%[^\r\n]*"/>
+      <xs:element name="revision" maxOccurs="2" dfdl:occursCountKind="parsed">
+        <xs:complexType><xs:sequence>
+          <xs:element name="revisionNumber" type="xs:unsignedInt" dfdl:inputValueCalc="{ dfdl:occursIndex() }"/>
+          <xs:element name="object" maxOccurs="24" dfdl:occursCountKind="parsed">
+            <xs:complexType><xs:sequence>
+              <xs:element name="leading" type="p:Text" dfdl:encoding="UTF-8" dfdl:lengthKind="pattern" dfdl:lengthPattern="(?:\s+|%[^\r\n]*)*"/>
+              <xs:element name="number" type="xs:unsignedInt" dfdl:terminator="%SP;"/>
+              <xs:element name="generation" type="xs:unsignedInt" dfdl:terminator="%SP;obj"/>
+              <xs:choice>
+                <xs:sequence>
+                  <xs:element name="throughLength" type="p:Properties" dfdl:encoding="UTF-8" dfdl:lengthKind="pattern" dfdl:lengthPattern="(?s)(?:(?!endobj).)*?/Length\s+"/>
+                  <xs:element name="length" type="xs:unsignedInt" dfdl:lengthKind="pattern" dfdl:lengthPattern="[0-9]+" dfdl:outputValueCalc="{ if (fn:exists(../text)) then dfdl:contentLength(../text, 'bytes') else dfdl:valueLength(../binary, 'bytes') }"/>
+                  <xs:element name="throughStream" type="p:Properties" dfdl:encoding="UTF-8" dfdl:lengthKind="pattern" dfdl:lengthPattern="(?s)(?:(?!endobj).)*?\r?\nstream\r?\n"/>
+                  <xs:choice>
+                    <xs:element name="text" type="p:Commands" dfdl:encoding="UTF-8" dfdl:lengthKind="pattern" dfdl:lengthPattern="(?s)[^\x00-\x08\x0B\x0C\x0E-\x1F]*?(?=\r?\nendstream)">
+                      <xs:annotation><xs:appinfo source="http://www.ogf.org/dfdl/">
+                        <dfdl:assert testKind="pattern" testPattern="(?s)[^\x00-\x08\x0B\x0C\x0E-\x1F]*?\r?\nendstream"/>
+                      </xs:appinfo></xs:annotation>
+                    </xs:element>
+                    <xs:element name="binary" type="xs:hexBinary" dfdl:lengthKind="explicit" dfdl:lengthUnits="bytes" dfdl:length="{ ../length }"/>
+                  </xs:choice>
+                  <xs:element name="streamEnd" type="xs:hexBinary" dfdl:lengthKind="pattern" dfdl:lengthPattern="\s*endstream\s*endobj"/>
+                </xs:sequence>
+                <xs:element name="dictionary" type="p:Properties" dfdl:encoding="UTF-8" dfdl:lengthKind="pattern" dfdl:lengthPattern="(?s).*?(?=endobj)" dfdl:terminator="endobj"/>
+              </xs:choice>
+            </xs:sequence></xs:complexType>
+          </xs:element>
+          <xs:element name="beforeXref" type="p:Text" dfdl:encoding="UTF-8" dfdl:lengthKind="pattern" dfdl:lengthPattern="(?:\s+|%[^\r\n]*)*" dfdl:terminator="xref"/>
+          <xs:element name="section" maxOccurs="unbounded" dfdl:occursCountKind="parsed">
+            <xs:complexType><xs:sequence>
+              <xs:element name="gap" type="xs:hexBinary" dfdl:lengthKind="pattern" dfdl:lengthPattern="\s*"/>
+              <xs:element name="first" type="xs:unsignedInt" dfdl:terminator="%SP;"/>
+              <xs:element name="count" type="xs:unsignedInt" dfdl:lengthKind="pattern" dfdl:lengthPattern="[0-9]+"/>
+              <xs:element name="eol" type="xs:hexBinary" dfdl:lengthKind="pattern" dfdl:lengthPattern="\s+"/>
+              <xs:element name="entry" maxOccurs="unbounded" dfdl:occursCountKind="expression" dfdl:occursCount="{ ../count }">
+                <xs:complexType><xs:sequence>
+                  <xs:element name="objectNumber" type="xs:unsignedInt" dfdl:inputValueCalc="{ ../../first + dfdl:occursIndex() - 1 }"/>
+                  <xs:choice>
+                    <xs:element name="nextFree" type="xs:string" dfdl:lengthKind="explicit" dfdl:length="10" dfdl:terminator="%SP;">
+                      <xs:annotation><xs:appinfo source="http://www.ogf.org/dfdl/">
+                        <dfdl:assert testKind="pattern" testPattern="[0-9]{10} [0-9]{5} f"/>
+                      </xs:appinfo></xs:annotation>
+                    </xs:element>
+                    <xs:element name="inUse"><xs:complexType><xs:sequence>
+                      <xs:element name="offset" type="xs:unsignedLong" dfdl:textNumberPattern="0000000000" dfdl:outputValueCalc="{ 8 + dfdl:contentLength(../../../../../binaryHeader, 'bytes') + (if (../../../../revisionNumber eq 2) then dfdl:contentLength(../../../../../revision[1], 'bytes') else 0) + (if (fn:count(../../../../object) lt 1) then 0 else if (../../../../object[1]/number eq ../../objectNumber) then dfdl:contentLength(../../../../object[1]/leading, 'bytes') else dfdl:contentLength(../../../../object[1], 'bytes') + (if (fn:count(../../../../object) lt 2) then 0 else if (../../../../object[2]/number eq ../../objectNumber) then dfdl:contentLength(../../../../object[2]/leading, 'bytes') else dfdl:contentLength(../../../../object[2], 'bytes') + (if (fn:count(../../../../object) lt 3) then 0 else if (../../../../object[3]/number eq ../../objectNumber) then dfdl:contentLength(../../../../object[3]/leading, 'bytes') else dfdl:contentLength(../../../../object[3], 'bytes') + (if (fn:count(../../../../object) lt 4) then 0 else if (../../../../object[4]/number eq ../../objectNumber) then dfdl:contentLength(../../../../object[4]/leading, 'bytes') else dfdl:contentLength(../../../../object[4], 'bytes') + (if (fn:count(../../../../object) lt 5) then 0 else if (../../../../object[5]/number eq ../../objectNumber) then dfdl:contentLength(../../../../object[5]/leading, 'bytes') else dfdl:contentLength(../../../../object[5], 'bytes') + (if (fn:count(../../../../object) lt 6) then 0 else if (../../../../object[6]/number eq ../../objectNumber) then dfdl:contentLength(../../../../object[6]/leading, 'bytes') else dfdl:contentLength(../../../../object[6], 'bytes') + (if (fn:count(../../../../object) lt 7) then 0 else if (../../../../object[7]/number eq ../../objectNumber) then dfdl:contentLength(../../../../object[7]/leading, 'bytes') else dfdl:contentLength(../../../../object[7], 'bytes') + (if (fn:count(../../../../object) lt 8) then 0 else if (../../../../object[8]/number eq ../../objectNumber) then dfdl:contentLength(../../../../object[8]/leading, 'bytes') else dfdl:contentLength(../../../../object[8], 'bytes') + (if (fn:count(../../../../object) lt 9) then 0 else if (../../../../object[9]/number eq ../../objectNumber) then dfdl:contentLength(../../../../object[9]/leading, 'bytes') else dfdl:contentLength(../../../../object[9], 'bytes') + (if (fn:count(../../../../object) lt 10) then 0 else if (../../../../object[10]/number eq ../../objectNumber) then dfdl:contentLength(../../../../object[10]/leading, 'bytes') else dfdl:contentLength(../../../../object[10], 'bytes') + (if (fn:count(../../../../object) lt 11) then 0 else if (../../../../object[11]/number eq ../../objectNumber) then dfdl:contentLength(../../../../object[11]/leading, 'bytes') else dfdl:contentLength(../../../../object[11], 'bytes') + (if (fn:count(../../../../object) lt 12) then 0 else if (../../../../object[12]/number eq ../../objectNumber) then dfdl:contentLength(../../../../object[12]/leading, 'bytes') else dfdl:contentLength(../../../../object[12], 'bytes') + (if (fn:count(../../../../object) lt 13) then 0 else if (../../../../object[13]/number eq ../../objectNumber) then dfdl:contentLength(../../../../object[13]/leading, 'bytes') else dfdl:contentLength(../../../../object[13], 'bytes') + (if (fn:count(../../../../object) lt 14) then 0 else if (../../../../object[14]/number eq ../../objectNumber) then dfdl:contentLength(../../../../object[14]/leading, 'bytes') else dfdl:contentLength(../../../../object[14], 'bytes') + (if (fn:count(../../../../object) lt 15) then 0 else if (../../../../object[15]/number eq ../../objectNumber) then dfdl:contentLength(../../../../object[15]/leading, 'bytes') else dfdl:contentLength(../../../../object[15], 'bytes') + (if (fn:count(../../../../object) lt 16) then 0 else if (../../../../object[16]/number eq ../../objectNumber) then dfdl:contentLength(../../../../object[16]/leading, 'bytes') else dfdl:contentLength(../../../../object[16], 'bytes') + (if (fn:count(../../../../object) lt 17) then 0 else if (../../../../object[17]/number eq ../../objectNumber) then dfdl:contentLength(../../../../object[17]/leading, 'bytes') else dfdl:contentLength(../../../../object[17], 'bytes') + (if (fn:count(../../../../object) lt 18) then 0 else if (../../../../object[18]/number eq ../../objectNumber) then dfdl:contentLength(../../../../object[18]/leading, 'bytes') else dfdl:contentLength(../../../../object[18], 'bytes') + (if (fn:count(../../../../object) lt 19) then 0 else if (../../../../object[19]/number eq ../../objectNumber) then dfdl:contentLength(../../../../object[19]/leading, 'bytes') else dfdl:contentLength(../../../../object[19], 'bytes') + (if (fn:count(../../../../object) lt 20) then 0 else if (../../../../object[20]/number eq ../../objectNumber) then dfdl:contentLength(../../../../object[20]/leading, 'bytes') else dfdl:contentLength(../../../../object[20], 'bytes') + (if (fn:count(../../../../object) lt 21) then 0 else if (../../../../object[21]/number eq ../../objectNumber) then dfdl:contentLength(../../../../object[21]/leading, 'bytes') else dfdl:contentLength(../../../../object[21], 'bytes') + (if (fn:count(../../../../object) lt 22) then 0 else if (../../../../object[22]/number eq ../../objectNumber) then dfdl:contentLength(../../../../object[22]/leading, 'bytes') else dfdl:contentLength(../../../../object[22], 'bytes') + (if (fn:count(../../../../object) lt 23) then 0 else if (../../../../object[23]/number eq ../../objectNumber) then dfdl:contentLength(../../../../object[23]/leading, 'bytes') else dfdl:contentLength(../../../../object[23], 'bytes') + (if (fn:count(../../../../object) lt 24) then 0 else if (../../../../object[24]/number eq ../../objectNumber) then dfdl:contentLength(../../../../object[24]/leading, 'bytes') else dfdl:contentLength(../../../../object[24], 'bytes') + 0)))))))))))))))))))))))) }" dfdl:lengthKind="explicit" dfdl:length="10" dfdl:terminator="%SP;"/>
+                    </xs:sequence></xs:complexType></xs:element>
+                  </xs:choice>
+                  <xs:element name="generation" type="xs:string" dfdl:lengthKind="explicit" dfdl:length="5" dfdl:terminator="%SP;"/>
+                  <xs:element name="status" type="xs:string" dfdl:lengthKind="explicit" dfdl:length="1"/>
+                  <xs:element name="ending" type="xs:hexBinary" dfdl:lengthKind="explicit" dfdl:length="2" dfdl:lengthUnits="bytes"/>
+                </xs:sequence></xs:complexType>
+              </xs:element>
+            </xs:sequence></xs:complexType>
+          </xs:element>
+          <xs:element name="beforeTrailer" type="xs:hexBinary" dfdl:terminator="trailer"/>
+          <xs:choice>
+            <xs:sequence>
+              <xs:element name="trailerBeforePrev" type="p:Properties" dfdl:encoding="UTF-8" dfdl:lengthKind="pattern" dfdl:lengthPattern="(?s)(?:(?!startxref).)*?/Prev\s+"/>
+              <xs:element name="previousXref" type="xs:unsignedLong" dfdl:lengthKind="pattern" dfdl:lengthPattern="[0-9]+" dfdl:outputValueCalc="{ ../../revision[1]/startxref }"/>
+              <xs:element name="trailerAfterPrev" type="p:Properties" dfdl:encoding="UTF-8" dfdl:lengthKind="pattern" dfdl:lengthPattern="(?s).*?(?=startxref)" dfdl:terminator="startxref"/>
+            </xs:sequence>
+            <xs:element name="trailer" type="p:Properties" dfdl:encoding="UTF-8" dfdl:lengthKind="pattern" dfdl:lengthPattern="(?s).*?(?=startxref)" dfdl:terminator="startxref"/>
+          </xs:choice>
+          <xs:element name="newline" type="xs:hexBinary" dfdl:lengthKind="pattern" dfdl:lengthPattern="\s+"/>
+          <xs:element name="startxref" dfdl:outputValueCalc="{ 8 + dfdl:contentLength(../../binaryHeader, 'bytes') + (if (../revisionNumber eq 2) then dfdl:contentLength(../../revision[1], 'bytes') else 0) + dfdl:contentLength(../beforeXref, 'bytes') + (if (fn:count(../object) ge 1) then dfdl:contentLength(../object[1], 'bytes') else 0) + (if (fn:count(../object) ge 2) then dfdl:contentLength(../object[2], 'bytes') else 0) + (if (fn:count(../object) ge 3) then dfdl:contentLength(../object[3], 'bytes') else 0) + (if (fn:count(../object) ge 4) then dfdl:contentLength(../object[4], 'bytes') else 0) + (if (fn:count(../object) ge 5) then dfdl:contentLength(../object[5], 'bytes') else 0) + (if (fn:count(../object) ge 6) then dfdl:contentLength(../object[6], 'bytes') else 0) + (if (fn:count(../object) ge 7) then dfdl:contentLength(../object[7], 'bytes') else 0) + (if (fn:count(../object) ge 8) then dfdl:contentLength(../object[8], 'bytes') else 0) + (if (fn:count(../object) ge 9) then dfdl:contentLength(../object[9], 'bytes') else 0) + (if (fn:count(../object) ge 10) then dfdl:contentLength(../object[10], 'bytes') else 0) + (if (fn:count(../object) ge 11) then dfdl:contentLength(../object[11], 'bytes') else 0) + (if (fn:count(../object) ge 12) then dfdl:contentLength(../object[12], 'bytes') else 0) + (if (fn:count(../object) ge 13) then dfdl:contentLength(../object[13], 'bytes') else 0) + (if (fn:count(../object) ge 14) then dfdl:contentLength(../object[14], 'bytes') else 0) + (if (fn:count(../object) ge 15) then dfdl:contentLength(../object[15], 'bytes') else 0) + (if (fn:count(../object) ge 16) then dfdl:contentLength(../object[16], 'bytes') else 0) + (if (fn:count(../object) ge 17) then dfdl:contentLength(../object[17], 'bytes') else 0) + (if (fn:count(../object) ge 18) then dfdl:contentLength(../object[18], 'bytes') else 0) + (if (fn:count(../object) ge 19) then dfdl:contentLength(../object[19], 'bytes') else 0) + (if (fn:count(../object) ge 20) then dfdl:contentLength(../object[20], 'bytes') else 0) + (if (fn:count(../object) ge 21) then dfdl:contentLength(../object[21], 'bytes') else 0) + (if (fn:count(../object) ge 22) then dfdl:contentLength(../object[22], 'bytes') else 0) + (if (fn:count(../object) ge 23) then dfdl:contentLength(../object[23], 'bytes') else 0) + (if (fn:count(../object) ge 24) then dfdl:contentLength(../object[24], 'bytes') else 0) }" type="xs:unsignedLong" dfdl:lengthKind="pattern" dfdl:lengthPattern="[0-9]+"/>
+          <xs:element name="beforeEOF" type="xs:hexBinary" dfdl:terminator="%%%%EOF"/>
+          <xs:element name="ending" type="xs:hexBinary" dfdl:lengthKind="pattern" dfdl:lengthPattern="\s*"/>
+        </xs:sequence></xs:complexType>
+      </xs:element>
+    </xs:sequence></xs:complexType>
+  </xs:element>
+  </xs:choice></xs:complexType></xs:element>
+</xs:schema>
