@@ -1,0 +1,58 @@
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"
+ xmlns:dfdl="http://www.ogf.org/dfdl/dfdl-1.0/"
+ xmlns:fn="http://www.w3.org/2005/xpath-functions" xmlns:p="urn:pdf20" targetNamespace="urn:pdf20" elementFormDefault="unqualified">
+  <xs:include schemaLocation="/org/apache/daffodil/xsd/DFDLGeneralFormat.dfdl.xsd"/>
+  <xs:annotation><xs:appinfo source="http://www.ogf.org/dfdl/">
+    <dfdl:format textNumberPattern="0" ref="p:GeneralFormat" encoding="ISO-8859-1" lengthKind="delimited" outputNewLine="%LF;"/>
+  </xs:appinfo></xs:annotation>
+  <xs:element name="pdf">
+    <xs:complexType><xs:sequence>
+      <xs:element name="prefix" type="xs:hexBinary" dfdl:terminator="%%PDF-"/>
+      <xs:element name="version" type="xs:string" dfdl:lengthKind="pattern" dfdl:lengthPattern="1\.[0-7]|2\.0"/>
+      <xs:element name="revision" maxOccurs="unbounded" dfdl:occursCountKind="parsed">
+        <xs:complexType><xs:sequence>
+          <xs:element name="object" maxOccurs="unbounded" dfdl:occursCountKind="parsed">
+            <xs:complexType><xs:sequence>
+              <xs:element name="leading" type="xs:hexBinary" dfdl:lengthKind="pattern" dfdl:lengthPattern="(?:\s+|%[^\r\n]*)*"/>
+              <xs:element name="number" type="xs:unsignedInt" dfdl:terminator="%SP;"/>
+              <xs:element name="generation" type="xs:unsignedInt" dfdl:terminator="%SP;obj"/>
+              <xs:choice>
+                <xs:sequence>
+                  <xs:element name="throughLength" type="xs:hexBinary" dfdl:lengthKind="pattern" dfdl:lengthPattern="(?s)(?:(?!endobj).)*?/Length\s+"/>
+                  <xs:element name="length" type="xs:unsignedInt" dfdl:lengthKind="pattern" dfdl:lengthPattern="[0-9]+" dfdl:outputValueCalc="{ dfdl:valueLength(../data, 'bytes') }"/>
+                  <xs:element name="throughStream" type="xs:hexBinary" dfdl:lengthKind="pattern" dfdl:lengthPattern="(?s)(?:(?!endobj).)*?\r?\nstream\r?\n"/>
+                  <xs:element name="data" type="xs:hexBinary" dfdl:lengthKind="explicit" dfdl:lengthUnits="bytes" dfdl:length="{ ../length }"/>
+                  <xs:element name="streamEnd" type="xs:hexBinary" dfdl:lengthKind="pattern" dfdl:lengthPattern="\s*endstream\s*endobj"/>
+                </xs:sequence>
+                <xs:element name="body" type="xs:hexBinary" dfdl:terminator="endobj"/>
+              </xs:choice>
+            </xs:sequence></xs:complexType>
+          </xs:element>
+          <xs:element name="beforeXref" type="xs:hexBinary" dfdl:terminator="xref"/>
+          <xs:element name="section" maxOccurs="unbounded" dfdl:occursCountKind="parsed">
+            <xs:complexType><xs:sequence>
+              <xs:element name="gap" type="xs:hexBinary" dfdl:lengthKind="pattern" dfdl:lengthPattern="\s*"/>
+              <xs:element name="first" type="xs:unsignedInt" dfdl:terminator="%SP;"/>
+              <xs:element name="count" type="xs:unsignedInt" dfdl:lengthKind="pattern" dfdl:lengthPattern="[0-9]+"/>
+              <xs:element name="eol" type="xs:hexBinary" dfdl:lengthKind="pattern" dfdl:lengthPattern="\s+"/>
+              <xs:element name="entry" maxOccurs="unbounded" dfdl:occursCountKind="expression" dfdl:occursCount="{ ../count }">
+                <xs:complexType><xs:sequence>
+                  <xs:element name="offsetOrNextFree" type="xs:string" dfdl:lengthKind="explicit" dfdl:length="10" dfdl:terminator="%SP;"/>
+                  <xs:element name="generation" type="xs:string" dfdl:lengthKind="explicit" dfdl:length="5" dfdl:terminator="%SP;"/>
+                  <xs:element name="status" type="xs:string" dfdl:lengthKind="explicit" dfdl:length="1"/>
+                  <xs:element name="ending" type="xs:hexBinary" dfdl:lengthKind="explicit" dfdl:length="2" dfdl:lengthUnits="bytes"/>
+                </xs:sequence></xs:complexType>
+              </xs:element>
+            </xs:sequence></xs:complexType>
+          </xs:element>
+          <xs:element name="beforeTrailer" type="xs:hexBinary" dfdl:terminator="trailer"/>
+          <xs:element name="trailer" type="xs:hexBinary" dfdl:terminator="startxref"/>
+          <xs:element name="newline" type="xs:hexBinary" dfdl:lengthKind="pattern" dfdl:lengthPattern="\s+"/>
+          <xs:element name="startxref" type="xs:unsignedLong" dfdl:lengthKind="pattern" dfdl:lengthPattern="[0-9]+"/>
+          <xs:element name="beforeEOF" type="xs:hexBinary" dfdl:terminator="%%%%EOF"/>
+          <xs:element name="ending" type="xs:hexBinary" dfdl:lengthKind="pattern" dfdl:lengthPattern="\s*"/>
+        </xs:sequence></xs:complexType>
+      </xs:element>
+    </xs:sequence></xs:complexType>
+  </xs:element>
+</xs:schema>
